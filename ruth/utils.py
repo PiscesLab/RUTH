@@ -2,6 +2,8 @@ import logging
 import time
 from datetime import datetime, timedelta
 
+from .vehicle_types import check_vehicle_type
+
 
 def round_timedelta(td: timedelta, freq: timedelta):
     return freq * round(td / freq)
@@ -50,6 +52,7 @@ def get_speed_limit_kph(highway_type: str, vehicle_type: str) -> float:
         'pedestrian': {'car': 10, 'truck': 10},
         'steps': {'car': 5, 'truck': 5},
     }
+    check_vehicle_type(vehicle_type)
     # Default to 50 km/h if highway_type or vehicle_type not found
     return speed_limits.get(highway_type, {}).get(vehicle_type, 50)
 

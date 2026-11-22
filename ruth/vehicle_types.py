@@ -1,8 +1,11 @@
 # ruth/vehicle_types.py
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Dict
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -40,3 +43,25 @@ DEFAULT_VEHICLE_CLASSES: Dict[str, VehicleClassParams] = {
     ),
 
 }
+
+KNOWN_VEHICLE_TYPES = frozenset(DEFAULT_VEHICLE_CLASSES)
+
+_warned_unknown_types: set = set()
+
+
+def check_vehicle_type(vehicle_type) -> str:
+    """Return the normalized vehicle type, warning once per unknown type.
+
+    Everywhere else in the simulator an unknown type silently falls back
+    to car values. This check makes that fallback visible: it warns the
+    first time each unknown type name is seen.
+    """
+    vt = "" if vehicle_type is None else str(vehicle_type).strip().lower()
+    if vt and vt not in KNOWN_VEHICLE_TYPES and vt not in _warned_unknown_types:
+        _warned_unknown_types.add(vt)
+        logger.warning(
+            "Unknown vehicle_type %r: it will be treated as 'car'. Known types: %s",
+            vt,
+            ", ".join(sorted(KNOWN_VEHICLE_TYPES)),
+        )
+    return vt

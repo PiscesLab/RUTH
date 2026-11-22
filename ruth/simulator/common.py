@@ -17,9 +17,19 @@ def load_vehicles(input_path: str):
     df = pd.read_parquet(input_path, engine="fastparquet")
     
     def _normalize_osm_route(osm_route):
-        # Null/NaN -> empty list
-        if osm_route is None or pd.isna(osm_route):
+        # Null/NaN -> empty list. pd.isna is only safe on scalars: on a list or
+        # array it returns an array and the check itself raises ValueError.
+        if osm_route is None:
             return []
+        if not isinstance(osm_route, (bytes, bytearray, str, list, tuple)):
+            try:
+                if bool(pd.isna(osm_route)):
+                    return []
+            except (TypeError, ValueError):
+                pass
+        # Array-like routes (e.g. numpy arrays from parquet) -> plain list
+        if hasattr(osm_route, "tolist") and not isinstance(osm_route, (bytes, bytearray, str)):
+            osm_route = osm_route.tolist()
         # bytes -> decode to str
         if isinstance(osm_route, (bytes, bytearray)):
             try:
@@ -28,6 +38,7 @@ def load_vehicles(input_path: str):
                 try:
                     osm_route = osm_route.decode("utf-8", errors="replace")
                 except Exception:
+                    logger.warning("Could not decode osm_route from bytes; treating the route as empty.")
                     return []
         # str that looks like a list -> parse
         if isinstance(osm_route, str):
@@ -39,26 +50,35 @@ def load_vehicles(input_path: str):
                     try:
                         parsed = ast.literal_eval(s)
                     except Exception:
-                        logger.debug("Failed to parse osm_route: %r", s)
+                        logger.warning("Failed to parse osm_route: %r; treating the route as empty.", s)
                         return []
                 res = []
+                skipped = 0
                 for el in parsed:
                     try:
                         res.append(int(el))
                     except Exception:
-                        continue
+                        skipped += 1
+                if skipped:
+                    logger.warning("Skipped %d non-integer values in osm_route; the route may be incomplete.", skipped)
                 return res
             else:
+                if s:
+                    logger.warning("osm_route is not a list: %r; treating the route as empty.", s)
                 return []
         # list/tuple -> ensure ints
         if isinstance(osm_route, (list, tuple)):
             res = []
+            skipped = 0
             for el in osm_route:
                 try:
                     res.append(int(el))
                 except Exception:
-                    continue
+                    skipped += 1
+            if skipped:
+                logger.warning("Skipped %d non-integer values in osm_route; the route may be incomplete.", skipped)
             return res
+        logger.warning("Unsupported osm_route type %s; treating the route as empty.", type(osm_route).__name__)
         return []
     vehicles = [Vehicle(
         id=row["id"],

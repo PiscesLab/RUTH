@@ -12,7 +12,7 @@ from networkx.exception import NodeNotFound
 
 from .data.map import Map
 from .data.segment import SegmentPosition, LengthMeters, RouteWithTime
-from .vehicle_types import DEFAULT_VEHICLE_CLASSES
+from .vehicle_types import DEFAULT_VEHICLE_CLASSES, check_vehicle_type
 from .utils import round_timedelta
 
 
@@ -214,6 +214,7 @@ class Vehicle:
     @property
     def vehicle_params(self):
         """Get the vehicle class parameters based on vehicle_type."""
+        check_vehicle_type(self.vehicle_type)
         return DEFAULT_VEHICLE_CLASSES.get(self.vehicle_type, DEFAULT_VEHICLE_CLASSES["car"])
 
     @property

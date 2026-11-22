@@ -9,14 +9,18 @@ from ..data.map import Map
 from ..data.segment import Segment, SegmentPosition, SpeedMps, SpeedKph, LengthMeters
 from .simulation import FCDRecord
 from ..globalview import GlobalView
+from ..vehicle_types import check_vehicle_type
 
 logger = logging.getLogger(__name__)
 
 
 def _norm_vtype(vt) -> str:
     if isinstance(vt, (bytes, bytearray)):
-        return vt.decode("utf-8", errors="ignore")
-    return str(vt)
+        vt = vt.decode("utf-8", errors="ignore")
+    else:
+        vt = str(vt)
+    check_vehicle_type(vt)
+    return vt
 
 
 def _as_float(x) -> float:
@@ -86,7 +90,9 @@ def _edge_freeflow_kph(routing_map: Map, seg: Segment) -> float:
     except Exception:
         pass
 
-    return 0.0
+    # No speed data anywhere for this edge: fall back to a default instead of
+    # returning 0, which would freeze the vehicle on this segment forever.
+    return 50.0
 
 
 def _compute_turn_type(routing_map: Map, prev_seg: Segment, next_seg: Segment) -> Tuple[str, float]:
@@ -342,10 +348,17 @@ def advance_vehicle(
 
     # Generate FCD if still within route bounds
     if vehicle.segment_position.index < (len(vehicle.osm_route) - 1):
+        # If the vehicle crossed into the next segment during this tick, its
+        # movement on the new segment started at position 0. Using the old
+        # segment's end position as the start would put the FCD points at
+        # wrong offsets on the new segment.
+        fcd_start_pos = old_pos
+        if new_pos.index != old_pos.index:
+            fcd_start_pos = SegmentPosition(new_pos.index, LengthMeters(0.0))
         return generate_fcds(
             current_time,
             vehicle_end_time,
-            old_pos,
+            fcd_start_pos,
             vehicle.segment_position,
             assigned_speed_mps,
             vehicle,

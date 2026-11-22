@@ -6,6 +6,7 @@ from typing import Dict, List
 
 import h5py
 import pandas as pd
+import numpy as np
 
 from .queues import QueuesManager
 from ..data.map import BBox, Map
@@ -185,13 +186,6 @@ class Simulation:
     @staticmethod
     def load_h5_df(path):
         with h5py.File(path, 'r') as f:
-            ds = f["fcd"]
-            try:
-                arr = ds.asstr()[:]   
-            except Exception:
-                arr = ds[:]          
-
-            df = pd.DataFrame(arr)
             df = pd.DataFrame(f['fcd'][:])
             df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s')
 

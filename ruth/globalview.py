@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Set, TYPE_CHECKING, Tuple
 import math
 
 from .data.segment import SegmentId, SpeedKph
-from .vehicle_types import DEFAULT_VEHICLE_CLASSES
+from .vehicle_types import DEFAULT_VEHICLE_CLASSES, check_vehicle_type
 
 if TYPE_CHECKING:
     from .simulator.simulation import FCDRecord
@@ -19,8 +19,11 @@ def _as_float(x) -> float:
 
 def _norm_vtype(vt) -> str:
     if isinstance(vt, (bytes, bytearray)):
-        return vt.decode("utf-8", errors="ignore")
-    return str(vt)
+        vt = vt.decode("utf-8", errors="ignore")
+    else:
+        vt = str(vt)
+    check_vehicle_type(vt)
+    return vt
 
 
 class GlobalView:

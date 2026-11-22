@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import List
 import h5py
 import numpy as np
-from shapely import buffer
 
 from .map import Map
 
@@ -79,6 +78,7 @@ class HDF5Writer:
         self.file["fcd"][self.index:self.index + data_len] = data
         self.index += data_len
         self.file.flush()
+        return data_len
 
     def close(self):
         self.file.close()

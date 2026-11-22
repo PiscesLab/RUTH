@@ -48,7 +48,7 @@ class Simulator:
 
         # Check if there are any active vehicles
         if not any(v.active for v in self.sim.vehicles):
-            logger.warning("No active vehicles found. Simulation cannot proceed.")
+            logger.error("No active vehicles found. Simulation cannot proceed and will produce no output.")
             return
 
         for v in self.sim.vehicles:

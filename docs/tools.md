@@ -16,7 +16,7 @@ Apart from the simulator itself there is several other tools provided.
 
 ## Tools provided by FCDHistoryAnalytics component (Rust)
 
-- https://code.it4i.cz/everest-internal/fcdhistoryanalytics (public access token: [[https://project_1113_bot:v4GzuGgiqjycBqCAy4ms@code.it4i.cz/everest/fcdhistoryanalytics.git]])
+- https://code.it4i.cz/everest-internal/fcdhistoryanalytics
 
 - The idea behind, was to create a toolset with appropriate data structures that is able to process historical FCD data provided by ŘSD (ředitelství silnic a dálnic).
 - Project divided into 4 packages:

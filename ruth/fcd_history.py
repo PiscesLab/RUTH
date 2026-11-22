@@ -111,10 +111,15 @@ class FCDHistory:
                     # Drop active column like load_h5_df does
                     if 'active' in df.columns:
                         df.drop(columns=['active'], inplace=True)
-                    # Decode vehicle_type from bytes to string
+                    columns = ['timestamp', 'node_from', 'node_to', 'segment_length', 'vehicle_id', 'start_offset_m', 'speed_mps']
+                    # Decode vehicle_type from bytes to string, when the file has it
                     if 'vehicle_type' in df.columns:
-                        df['vehicle_type'] = df['vehicle_type'].str.decode('utf-8')
-                    return df[['timestamp', 'node_from', 'node_to', 'segment_length', 'vehicle_id', 'start_offset_m', 'speed_mps', 'vehicle_type']]
+                        df['vehicle_type'] = df['vehicle_type'].apply(
+                            lambda x: x.decode('utf-8', errors='ignore')
+                            if isinstance(x, (bytes, bytearray)) else x
+                        )
+                        columns.append('vehicle_type')
+                    return df[columns]
         except Exception as e:
             print(f"Error loading from HDF5: {e}")
         

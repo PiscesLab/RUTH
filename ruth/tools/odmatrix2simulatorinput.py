@@ -79,10 +79,11 @@ def plot_origin_destination(df, g):
 @click.option("--data-dir", type=click.Path(), default="./data", help="Default './data'.")
 @click.option("--out", type=click.Path(), default="out.parquet", help="Default 'out.parquet'.")
 @click.option("--show-only", is_flag=True, help="Show map with cars without computing output.")
+@click.option("--seed", type=int, default=42, help="Default 42. Seed for the vehicle-type assignment, so the same OD matrix always produces the same input.")
 def convert(od_matrix_path, download_date, increase_lat, increase_lon,
             lat_min, lat_max, lon_min, lon_max,
             csv_separator, frequency, fcd_sampling_period, nproc,
-            data_dir, out, show_only):
+            data_dir, out, show_only, seed):
     global routing_map
 
     if not os.path.exists(data_dir) or not os.path.isdir(data_dir):
@@ -90,7 +91,11 @@ def convert(od_matrix_path, download_date, increase_lat, increase_lon,
 
     odm_df = pd.read_csv(od_matrix_path, sep=csv_separator)
 
-    odm_df["vehicle_type"] = [random.choice(["car", "car", "car", "car", "truck"]) for _ in range(len(odm_df))]  # 80% car, 20% truck
+    if "vehicle_type" not in odm_df.columns:
+        # Assign vehicle types reproducibly: a dedicated RNG seeded with --seed,
+        # so the same OD matrix always produces the same input file.
+        rng = random.Random(seed)
+        odm_df["vehicle_type"] = [rng.choice(["car", "car", "car", "car", "truck"]) for _ in range(len(odm_df))]  # 80% car, 20% truck
 
     lat_min = min(odm_df["lat_from"].min(), odm_df["lat_to"].min(), lat_min)
     lat_max = max(odm_df["lat_from"].max(), odm_df["lat_to"].max(), lat_max)
