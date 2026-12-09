@@ -1,4 +1,5 @@
 import logging
+import os
 from dataclasses import asdict
 from datetime import timedelta
 
@@ -108,6 +109,26 @@ def load_vehicles(input_path: str):
     if filtered_count > 0:
         logger.info(f"Filtered {filtered_count} vehicles with too short routes.")
         vehicles = [v for v in vehicles if v.active]
+
+    # Bus stops sidecar (Phase 2): a JSON file next to the input parquet,
+    # named like the parquet but ending in ".stops.json" instead of
+    # ".parquet". Maps vehicle id -> [{"segment": i, "offset_m": x,
+    # "dwell_s": s}, ...] in route order. Absent file -> no stops.
+    if input_path.endswith(".parquet"):
+        stops_path = input_path[: -len(".parquet")] + ".stops.json"
+        if os.path.exists(stops_path):
+            with open(stops_path) as f:
+                stops_by_id = json.load(f)
+            n_attached = 0
+            for vehicle in vehicles:
+                entries = stops_by_id.get(str(vehicle.id))
+                if entries:
+                    vehicle.bus_stops = [
+                        (int(e["segment"]), float(e["offset_m"]), float(e["dwell_s"]))
+                        for e in entries
+                    ]
+                    n_attached += 1
+            logger.info(f"Loaded bus stops for {n_attached} vehicles from {stops_path}.")
 
     bbox_lat_max = df["bbox_lat_max"].iloc[0]
     bbox_lon_min = df["bbox_lon_min"].iloc[0]

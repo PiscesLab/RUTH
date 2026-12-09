@@ -41,10 +41,25 @@ DEFAULT_VEHICLE_CLASSES: Dict[str, VehicleClassParams] = {
         pcu=1.8,
         standstill_gap_m=4.0,
     ),
+    "bus": VehicleClassParams(
+        name="bus",
+        length_m=12.2,
+        max_speed_mps=29.1,  # ~105 km/h (freeway); city roads cap it lower via the speed-limit table
+        accel_mps2=1.4,
+        decel_mps2=3.2,
+        reaction_time_s=1.2,
+        pcu=2.0,
+        standstill_gap_m=2.5,
+    ),
 
 }
 
 KNOWN_VEHICLE_TYPES = frozenset(DEFAULT_VEHICLE_CLASSES)
+
+# Vehicle types that always follow their default route: they never take
+# alternative routes and never re-select a route. Trucks have always worked
+# this way; buses join them because a bus follows its fixed service route.
+FIXED_ROUTE_TYPES = frozenset({"truck", "bus"})
 
 _warned_unknown_types: set = set()
 

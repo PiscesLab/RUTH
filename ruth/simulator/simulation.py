@@ -131,7 +131,11 @@ class Simulation:
         return round_timedelta(offset, self.setting.round_freq)
 
     def compute_current_offset(self):
-        return min(filter(None, map(lambda v: v.time_offset if v.active else None, self.vehicles)),
+        # NOTE: filter only None (inactive vehicles). A plain filter(None, ...)
+        # would also drop timedelta(0), which is falsy, and vehicles departing
+        # at offset 0 would never be scheduled.
+        return min(filter(lambda offset: offset is not None,
+                          map(lambda v: v.time_offset if v.active else None, self.vehicles)),
                    default=None)
 
     def update(self, fcds: List[FCDRecord]):

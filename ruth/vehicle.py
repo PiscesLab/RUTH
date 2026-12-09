@@ -12,7 +12,7 @@ from networkx.exception import NodeNotFound
 
 from .data.map import Map
 from .data.segment import SegmentPosition, LengthMeters, RouteWithTime
-from .vehicle_types import DEFAULT_VEHICLE_CLASSES, check_vehicle_type
+from .vehicle_types import DEFAULT_VEHICLE_CLASSES, FIXED_ROUTE_TYPES, check_vehicle_type
 from .utils import round_timedelta
 
 
@@ -94,8 +94,8 @@ def set_vehicle_behavior(vehicles: List['Vehicle'],
     for n, alternative in zip(n_vehicles_to_change_alt, VehicleAlternatives):
         index_to = index_from + n
         for v in vehicles_shuffled[index_from:index_to]:
-            if v.vehicle_type == "truck":
-                # Truck simplified routing: stick to default route
+            if v.vehicle_type in FIXED_ROUTE_TYPES:
+                # Fixed-route types (truck, bus): stick to default route
                 v.alternatives = VehicleAlternatives.DEFAULT
             else:
                 v.alternatives = alternative
@@ -111,8 +111,8 @@ def set_vehicle_behavior(vehicles: List['Vehicle'],
     for n, route_selection in zip(n_vehicles_to_change_selection, VehicleRouteSelection):
         index_to = index_from + n
         for v in vehicles_shuffled[index_from:index_to]:
-            if v.vehicle_type == "truck":
-                # Trucks will not have alternatives to choose from so it cant select from first route, no random or PTDR
+            if v.vehicle_type in FIXED_ROUTE_TYPES:
+                # Fixed-route types will not have alternatives to choose from so it cant select from first route, no random or PTDR
                 v.route_selection = VehicleRouteSelection.NO_ALTERNATIVE
             else:
                 v.route_selection = route_selection
@@ -149,6 +149,12 @@ class Vehicle:
     alternatives: VehicleAlternatives = VehicleAlternatives.DEFAULT
     route_selection: VehicleRouteSelection = VehicleRouteSelection.NO_ALTERNATIVE
     current_travel_time: Optional[CurrentTravelTime] = None
+    # Bus stops (Phase 2): one (segment index, offset m along the segment,
+    # dwell s) entry per stop this vehicle serves, in route order. Filled from
+    # the stops sidecar file next to the input parquet; empty otherwise.
+    bus_stops: List[Tuple[int, float, float]] = field(default_factory=list)
+    next_stop: int = 0
+    dwell_remaining_s: float = 0.0
 
     def __post_init__(self):
         # We want to normalize these values to datetime.timedelta, because performing operations

@@ -9,7 +9,7 @@ from ..data.map import Map
 from ..data.segment import Segment, SegmentPosition, SpeedMps, SpeedKph, LengthMeters
 from .simulation import FCDRecord
 from ..globalview import GlobalView
-from ..vehicle_types import check_vehicle_type
+from ..vehicle_types import FIXED_ROUTE_TYPES, check_vehicle_type
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +191,15 @@ def move_on_segment(
             seg_len_m = _as_float(current_seg.length)
 
     # -------------------------
+    # Bus stop dwell (Phase 2): the bus is standing at a stop; count down the
+    # remaining dwell time and do not move this tick.
+    # -------------------------
+    dwell_left = getattr(vehicle, "dwell_remaining_s", 0.0)
+    if dwell_left > 0.0:
+        vehicle.dwell_remaining_s = max(0.0, dwell_left - tick_s)
+        return end_time, SegmentPosition(seg_index, LengthMeters(pos_m)), SpeedMps(0.0)
+
+    # -------------------------
     # Turn penalty (only matters if we started exactly at boundary and just entered new segment)
     # We compute it using prev (old) and new segments if available.
     # -------------------------
@@ -201,7 +210,7 @@ def move_on_segment(
         next_seg = driving_route_part[1]
         turn_type, abs_deg = _compute_turn_type(routing_map, prev_seg, next_seg)
         if turn_type != "straight":
-            if vtype == "truck":
+            if vtype in FIXED_ROUTE_TYPES:
                 turn_penalty_s = 1.8 if turn_type == "turn" else 3.2
             else:
                 turn_penalty_s = 1.0 if turn_type == "turn" else 2.0
@@ -277,6 +286,26 @@ def move_on_segment(
 
     remaining_m = max(seg_len_m - pos_m, 0.0)
     possible_move_m = speed_mps * move_time_s
+
+    # -------------------------
+    # Bus stops (Phase 2): if the next stop is on this segment and the bus
+    # can reach it this tick, it drives to the stop and the dwell starts.
+    # A stop at the very start of the segment means the bus is already there.
+    # -------------------------
+    stops = getattr(vehicle, "bus_stops", None)
+    if stops and getattr(vehicle, "next_stop", 0) < len(stops):
+        s_seg, s_off, s_dwell = stops[vehicle.next_stop]
+        if s_seg == seg_index:
+            if s_off <= pos_m + 1e-6:
+                vehicle.dwell_remaining_s = float(s_dwell)
+                vehicle.next_stop += 1
+                return end_time, SegmentPosition(seg_index, LengthMeters(pos_m)), SpeedMps(0.0)
+            if speed_mps > 1e-9 and pos_m + possible_move_m >= s_off:
+                travel_time_s = turn_penalty_s + ((s_off - pos_m) / speed_mps)
+                vehicle.dwell_remaining_s = float(s_dwell)
+                vehicle.next_stop += 1
+                return (current_time + timedelta(seconds=travel_time_s),
+                        SegmentPosition(seg_index, LengthMeters(s_off)), SpeedMps(speed_mps))
 
     if possible_move_m >= remaining_m and speed_mps > 1e-9:
         travel_time_s = turn_penalty_s + (remaining_m / speed_mps)
